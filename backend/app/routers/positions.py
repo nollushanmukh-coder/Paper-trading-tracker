@@ -24,6 +24,10 @@ from app.services.numeric_limits import (
     MAX_QUANTITY,
     SQLITE_MAX_INTEGER,
 )
+from app.services.performance import (
+    calculate_position_summary,
+    is_instrument_expired,
+)
 from app.services.transactions import commit_transaction
 
 
@@ -254,16 +258,17 @@ def get_position(
 ):
     position = get_position_or_404(position_id, db)
 
-    prices = db.query(PriceEntry).filter(
-        PriceEntry.position_id == position_id
-    ).order_by(
-        PriceEntry.price_date,
-        PriceEntry.id
-    ).all()
+    # Share the loaded prices with the performance service.
+    prices = sorted(
+        position.prices,
+        key=lambda entry: (entry.price_date, entry.id),
+    )
 
     return {
         "position": position,
-        "price_history": prices
+        "price_history": prices,
+        "performance": calculate_position_summary(position),
+        "is_expired": is_instrument_expired(position.instrument),
     }
 
 

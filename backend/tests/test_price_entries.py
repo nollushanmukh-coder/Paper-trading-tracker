@@ -1,7 +1,7 @@
 import pytest
 
 from datetime import date, timedelta
-
+from decimal import Decimal
 
 INSTRUMENT_URL = "/api/instruments/"
 POSITION_URL = "/api/positions/"
@@ -592,3 +592,65 @@ def test_price_overflow(client):
     )
 
     assert response.status_code == 422
+
+def test_api_position_performance(client):
+    position, first, second = create_two_prices(client)
+
+    response = client.get(
+        f"{POSITION_URL}{position['id']}"
+    )
+
+    assert response.status_code == 200
+
+    performance = response.json()["performance"]
+
+    assert Decimal(performance["quantity"]) == Decimal("10")
+    assert Decimal(performance["entry_price"]) == Decimal("1500")
+    assert Decimal(performance["latest_price"]) == Decimal("1550")
+    assert Decimal(performance["invested_value"]) == Decimal("15000")
+    assert Decimal(performance["current_value"]) == Decimal("15500")
+    assert Decimal(performance["profit_loss"]) == Decimal("500")
+
+
+def test_api_performance_without_prices(client):
+    position = create_stock_position(client)
+
+    response = client.get(
+        f"{POSITION_URL}{position['id']}"
+    )
+
+    assert response.status_code == 200
+    assert response.json()["performance"] is None
+
+
+def test_api_stock_expiry_status(client):
+    position = create_stock_position(client)
+
+    response = client.get(
+        f"{POSITION_URL}{position['id']}"
+    )
+
+    assert response.status_code == 200
+    assert response.json()["is_expired"] is False
+
+
+def test_api_performance_after_price_update(client):
+    position, first, second = create_two_prices(client)
+
+    update = client.patch(
+        f"{POSITION_URL}{position['id']}/entries/{second['id']}",
+        json={"price": "1600"}
+    )
+
+    assert update.status_code == 200
+
+    response = client.get(
+        f"{POSITION_URL}{position['id']}"
+    )
+
+    assert response.status_code == 200
+
+    performance = response.json()["performance"]
+
+    assert Decimal(performance["latest_price"]) == Decimal("1600")
+    assert Decimal(performance["profit_loss"]) == Decimal("1000")

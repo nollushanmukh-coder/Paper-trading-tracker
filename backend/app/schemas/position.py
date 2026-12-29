@@ -2,16 +2,13 @@ from datetime import datetime
 
 from pydantic import BaseModel, ConfigDict, Field
 
+from app.schemas.performance import PerformanceRead
 from app.schemas.price_entry import PriceEntryRead
 
 
 class PositionCreate(BaseModel):
     instrument_id: int = Field(gt=0)
-
-    # STOCK shares or MF units
     quantity: str | int | None = None
-
-    # F&O lots
     lots: str | int | None = None
 
 
@@ -28,3 +25,5 @@ class PositionRead(BaseModel):
 class PositionDetailRead(BaseModel):
     position: PositionRead
     price_history: list[PriceEntryRead]
+    performance: PerformanceRead | None
+    is_expired: bool
