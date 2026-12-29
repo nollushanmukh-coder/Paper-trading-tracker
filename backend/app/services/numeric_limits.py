@@ -1,0 +1,8 @@
+from decimal import Decimal
+
+
+SQLITE_MAX_INTEGER = 2**63 - 1
+
+MAX_PRICE = Decimal(SQLITE_MAX_INTEGER) / 10000
+
+MAX_QUANTITY = Decimal(SQLITE_MAX_INTEGER) / 1000

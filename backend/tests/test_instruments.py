@@ -257,3 +257,34 @@ def test_whitespace_instrument_update(client, name):
     assert response.status_code == 422
 
     check_instruments(client, [original])
+
+def test_strike_price_overflow(client):
+    payload = fno_payload("CE", "NIFTY CE")
+
+    payload["strike"] = "1000000000000000"
+
+    response = client.post(URL, json=payload)
+
+    assert response.status_code == 422
+
+def test_lot_size_overflow(client):
+    payload = fno_payload("FUT", "NIFTY FUT")
+
+    payload["lot_size"] = 10000000000000000000
+
+    response = client.post(URL, json=payload)
+
+    assert response.status_code == 422
+
+@pytest.mark.parametrize(
+    "underlying",
+    ["   ", "\t", "\n", "  \t  "]
+)
+def test_whitespace_underlying(client, underlying):
+    payload = fno_payload("FUT", "NIFTY FUT")
+
+    payload["underlying"] = underlying
+
+    response = client.post(URL, json=payload)
+
+    assert response.status_code == 422

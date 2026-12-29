@@ -1,4 +1,3 @@
-
 from datetime import datetime
 from decimal import Decimal, InvalidOperation
 from zoneinfo import ZoneInfo
@@ -10,9 +9,22 @@ from app.database.connection import get_db
 from app.models.instrument import Instrument
 from app.models.position import Position
 from app.models.price_entry import PriceEntry
-
-from app.schemas.position import PositionCreate
-from app.schemas.price_entry import PriceEntryCreate, PriceEntryUpdate
+from app.schemas.position import (
+    PositionCreate,
+    PositionRead,
+    PositionDetailRead
+)
+from app.schemas.price_entry import (
+    PriceEntryCreate,
+    PriceEntryUpdate,
+    PriceEntryRead
+)
+from app.services.numeric_limits import (
+    MAX_PRICE,
+    MAX_QUANTITY,
+    SQLITE_MAX_INTEGER,
+)
+from app.services.transactions import commit_transaction
 
 
 router = APIRouter()
@@ -51,6 +63,12 @@ def convert_quantity(value, category):
             detail="Quantity must be greater than zero"
         )
 
+    if number > MAX_QUANTITY:
+        raise HTTPException(
+            status_code=422,
+            detail="Quantity exceeds the maximum supported value"
+        )
+
     if category == "STOCK":
         if number != number.to_integral_value():
             raise HTTPException(
@@ -84,6 +102,12 @@ def convert_lots(value):
             detail="Lots must be positive whole numbers"
         )
 
+    if number > SQLITE_MAX_INTEGER:
+        raise HTTPException(
+            status_code=422,
+            detail="Lots exceed the maximum supported value"
+        )
+
     return int(number)
 
 
@@ -94,6 +118,12 @@ def convert_price(value):
         raise HTTPException(
             status_code=422,
             detail="Price must be greater than zero"
+        )
+
+    if number > MAX_PRICE:
+        raise HTTPException(
+            status_code=422,
+            detail="Price exceeds the maximum supported value"
         )
 
     try:
@@ -144,20 +174,18 @@ def get_position_or_404(position_id, db):
     return position
 
 
-# --------------------------------------------------
-# LIST POSITIONS
-# --------------------------------------------------
-
-@router.get("/")
+# List positions
+@router.get("/", response_model=list[PositionRead])
 def list_positions(db: Session = Depends(get_db)):
     return db.query(Position).order_by(Position.id).all()
 
 
-# --------------------------------------------------
-# CREATE POSITION
-# --------------------------------------------------
-
-@router.post("/", status_code=status.HTTP_201_CREATED)
+# Create position
+@router.post(
+    "/",
+    status_code=status.HTTP_201_CREATED,
+    response_model=PositionRead
+)
 def create_position(
     data: PositionCreate,
     db: Session = Depends(get_db)
@@ -173,7 +201,6 @@ def create_position(
         )
 
     if instrument.category in ("STOCK", "MF"):
-
         if data.quantity is None or data.lots is not None:
             raise HTTPException(
                 status_code=422,
@@ -188,7 +215,6 @@ def create_position(
         lots = None
 
     elif instrument.category == "FNO":
-
         if data.lots is None or data.quantity is not None:
             raise HTTPException(
                 status_code=422,
@@ -211,17 +237,17 @@ def create_position(
     )
 
     db.add(position)
-    db.commit()
+    commit_transaction(db)
     db.refresh(position)
 
     return position
 
 
-# --------------------------------------------------
-# GET POSITION AND PRICE HISTORY
-# --------------------------------------------------
-
-@router.get("/{position_id}")
+# Get position and price history
+@router.get(
+    "/{position_id}",
+    response_model=PositionDetailRead
+)
 def get_position(
     position_id: int,
     db: Session = Depends(get_db)
@@ -241,10 +267,7 @@ def get_position(
     }
 
 
-# --------------------------------------------------
-# DELETE POSITION
-# --------------------------------------------------
-
+# Delete position
 @router.delete("/{position_id}", status_code=status.HTTP_204_NO_CONTENT)
 def delete_position(
     position_id: int,
@@ -253,18 +276,16 @@ def delete_position(
     position = get_position_or_404(position_id, db)
 
     db.delete(position)
-    db.commit()
+    commit_transaction(db)
 
     return None
 
 
-# --------------------------------------------------
-# ADD PRICE ENTRY
-# --------------------------------------------------
-
+# Add price entry
 @router.post(
     "/{position_id}/entries",
-    status_code=status.HTTP_201_CREATED
+    status_code=status.HTTP_201_CREATED,
+    response_model=PriceEntryRead
 )
 def add_price_entry(
     position_id: int,
@@ -304,17 +325,17 @@ def add_price_entry(
     )
 
     db.add(entry)
-    db.commit()
+    commit_transaction(db)
     db.refresh(entry)
 
     return entry
 
 
-# --------------------------------------------------
-# UPDATE PRICE ENTRY
-# --------------------------------------------------
-
-@router.patch("/{position_id}/entries/{entry_id}")
+# Update price entry
+@router.patch(
+    "/{position_id}/entries/{entry_id}",
+    response_model=PriceEntryRead
+)
 def update_price_entry(
     position_id: int,
     entry_id: int,
@@ -366,16 +387,13 @@ def update_price_entry(
 
         entry.price_date = new_date
 
-    db.commit()
+    commit_transaction(db)
     db.refresh(entry)
 
     return entry
 
 
-# --------------------------------------------------
-# DELETE PRICE ENTRY
-# --------------------------------------------------
-
+# Delete price entry
 @router.delete(
     "/{position_id}/entries/{entry_id}",
     status_code=status.HTTP_204_NO_CONTENT
@@ -405,6 +423,6 @@ def delete_price_entry(
         )
 
     db.delete(entry)
-    db.commit()
+    commit_transaction(db)
 
     return None

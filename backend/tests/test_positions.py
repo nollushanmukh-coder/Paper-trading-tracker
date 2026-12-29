@@ -310,3 +310,34 @@ def test_delete_instrument_with_position(client):
     assert response.json()["detail"] == (
         "Delete all linked positions before deleting this instrument"
     )
+
+@pytest.mark.parametrize("category", ["STOCK", "MF"])
+def test_quantity_overflow(client, category):
+    instrument = create_instrument(client, category)
+
+    payload = {
+        "instrument_id": instrument["id"],
+        "quantity": "10000000000000000"
+    }
+
+    response = client.post(
+        POSITION_URL,
+        json=payload
+    )
+
+    assert response.status_code == 422
+
+def test_lots_overflow(client):
+    instrument = create_instrument(client, "FNO")
+
+    payload = {
+        "instrument_id": instrument["id"],
+        "lots": "10000000000000000000"
+    }
+
+    response = client.post(
+        POSITION_URL,
+        json=payload
+    )
+
+    assert response.status_code == 422

@@ -1,11 +1,19 @@
 from decimal import Decimal, InvalidOperation
 
 from fastapi import APIRouter, Depends, HTTPException
+from pydantic import ValidationError
 from sqlalchemy.orm import Session
 
 from app.database.connection import get_db
 from app.models.instrument import Instrument
-from app.schemas.instrument import InstrumentCreate, InstrumentUpdate
+from app.schemas.instrument import (
+    InstrumentCreate,
+    InstrumentUpdate,
+    InstrumentRead
+)
+from app.services.numeric_limits import MAX_PRICE
+from app.services.transactions import commit_transaction
+
 
 router = APIRouter()
 
@@ -17,23 +25,48 @@ def convert_strike(strike):
     try:
         value = Decimal(strike)
     except InvalidOperation:
-        raise HTTPException(422, "Invalid strike price")
+        raise HTTPException(
+            status_code=422,
+            detail="Invalid strike price"
+        )
 
     if not value.is_finite() or value <= 0:
-        raise HTTPException(422, "Strike price must be positive")
+        raise HTTPException(
+            status_code=422,
+            detail="Strike price must be positive"
+        )
 
-    if value != value.quantize(Decimal("0.0001")):
-        raise HTTPException(422, "Maximum 4 decimal places allowed")
+    if value > MAX_PRICE:
+        raise HTTPException(
+            status_code=422,
+            detail="Strike price exceeds the maximum supported value"
+        )
+
+    try:
+        has_excess_decimals = (
+            value != value.quantize(Decimal("0.0001"))
+        )
+    except InvalidOperation:
+        has_excess_decimals = True
+
+    if has_excess_decimals:
+        raise HTTPException(
+            status_code=422,
+            detail="Maximum 4 decimal places allowed"
+        )
 
     return int(value * 10000)
 
-
-@router.get("/")
+@router.get("/", response_model=list[InstrumentRead])
 def list_instruments(db: Session = Depends(get_db)):
     return db.query(Instrument).order_by(Instrument.id).all()
 
 
-@router.post("/", status_code=201)
+@router.post(
+    "/",
+    status_code=201,
+    response_model=InstrumentRead
+)
 def create_instrument(
     data: InstrumentCreate,
     db: Session = Depends(get_db)
@@ -49,13 +82,16 @@ def create_instrument(
     )
 
     db.add(instrument)
-    db.commit()
+    commit_transaction(db)
     db.refresh(instrument)
 
     return instrument
 
 
-@router.patch("/{instrument_id}")
+@router.patch(
+    "/{instrument_id}",
+    response_model=InstrumentRead
+)
 def update_instrument(
     instrument_id: int,
     data: InstrumentUpdate,
@@ -66,12 +102,15 @@ def update_instrument(
     ).first()
 
     if instrument is None:
-        raise HTTPException(404, "Instrument not found")
+        raise HTTPException(
+            status_code=404,
+            detail="Instrument not found"
+        )
 
     if instrument.positions:
         raise HTTPException(
-            409,
-            "Instrument cannot be edited while positions exist"
+            status_code=409,
+            detail="Instrument cannot be edited while positions exist"
         )
 
     updates = data.model_dump(exclude_unset=True)
@@ -83,7 +122,8 @@ def update_instrument(
         "contract_type": instrument.contract_type,
         "strike": (
             str(Decimal(instrument.strike_scaled) / 10000)
-            if instrument.strike_scaled is not None else None
+            if instrument.strike_scaled is not None
+            else None
         ),
         "expiry_date": instrument.expiry_date,
         "lot_size": instrument.lot_size
@@ -93,8 +133,11 @@ def update_instrument(
 
     try:
         validated = InstrumentCreate.model_validate(current)
-    except Exception as exc:
-        raise HTTPException(422, str(exc))
+    except ValidationError as exc:
+        raise HTTPException(
+            status_code=422,
+            detail=exc.errors()[0]["msg"]
+        ) from exc
 
     instrument.category = validated.category
     instrument.name = validated.name.strip()
@@ -104,7 +147,7 @@ def update_instrument(
     instrument.expiry_date = validated.expiry_date
     instrument.lot_size = validated.lot_size
 
-    db.commit()
+    commit_transaction(db)
     db.refresh(instrument)
 
     return instrument
@@ -120,13 +163,16 @@ def delete_instrument(
     ).first()
 
     if instrument is None:
-        raise HTTPException(404, "Instrument not found")
+        raise HTTPException(
+            status_code=404,
+            detail="Instrument not found"
+        )
 
     if instrument.positions:
         raise HTTPException(
-            409,
-            "Delete all linked positions before deleting this instrument"
+            status_code=409,
+            detail="Delete all linked positions before deleting this instrument"
         )
 
     db.delete(instrument)
-    db.commit()
+    commit_transaction(db)

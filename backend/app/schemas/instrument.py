@@ -9,6 +9,8 @@ from pydantic import (
     model_validator
 )
 
+from app.services.numeric_limits import SQLITE_MAX_INTEGER
+
 
 class InstrumentBase(BaseModel):
     category: Literal["STOCK", "MF", "FNO"]
@@ -17,12 +19,6 @@ class InstrumentBase(BaseModel):
         min_length=1,
         max_length=100
     )
-    @field_validator("name", mode="before")
-    @classmethod
-    def validate_name(cls, value):
-        if isinstance(value, str):
-            return value.strip()
-        return value
 
     underlying: str | None = None
 
@@ -34,8 +30,16 @@ class InstrumentBase(BaseModel):
 
     lot_size: int | None = Field(
         default=None,
-        gt=0
+        gt=0,
+        le=SQLITE_MAX_INTEGER
     )
+
+    @field_validator("name", "underlying", mode="before")
+    @classmethod
+    def strip_whitespace(cls, value):
+        if isinstance(value, str):
+            return value.strip()
+        return value
 
     @model_validator(mode="after")
     def validate_instrument(self):
@@ -104,7 +108,8 @@ class InstrumentUpdate(BaseModel):
 
     lot_size: int | None = Field(
         default=None,
-        gt=0
+        gt=0,
+        le=SQLITE_MAX_INTEGER
     )
 
 

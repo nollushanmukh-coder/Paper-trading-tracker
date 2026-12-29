@@ -580,3 +580,15 @@ def test_delete_instrument_after_position(client):
 
     assert result.status_code == 200
     assert result.json() == []
+
+def test_price_overflow(client):
+    position = create_stock_position(client)
+
+    response = add_price(
+        client,
+        position["id"],
+        "2026-01-01",
+        "1000000000000000"
+    )
+
+    assert response.status_code == 422

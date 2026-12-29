@@ -1,4 +1,8 @@
+from datetime import datetime
+
 from pydantic import BaseModel, ConfigDict, Field
+
+from app.schemas.price_entry import PriceEntryRead
 
 
 class PositionCreate(BaseModel):
@@ -18,3 +22,9 @@ class PositionRead(BaseModel):
     instrument_id: int
     quantity_scaled: int | None
     lots: int | None
+    created_at: datetime
+
+
+class PositionDetailRead(BaseModel):
+    position: PositionRead
+    price_history: list[PriceEntryRead]
