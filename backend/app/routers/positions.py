@@ -29,6 +29,12 @@ from app.services.performance import (
     is_instrument_expired,
 )
 from app.services.transactions import commit_transaction
+from app.schemas.historical_performance import (
+    HistoricalPerformanceRead
+)
+from app.services.historical_performance import (
+    calculate_price_history
+)
 
 
 router = APIRouter()
@@ -431,3 +437,16 @@ def delete_price_entry(
     commit_transaction(db)
 
     return None
+
+# Historical performance
+@router.get(
+    "/{position_id}/history",
+    response_model=HistoricalPerformanceRead
+)
+def get_historical_performance(
+    position_id: int,
+    db: Session = Depends(get_db)
+):
+    position = get_position_or_404(position_id, db)
+
+    return calculate_price_history(position.prices)
