@@ -1,6 +1,12 @@
 from fastapi import FastAPI
 
-from app.routers import health, instruments, positions
+from app.routers import (
+    health,
+    instruments,
+    portfolio,
+    positions
+)
+
 
 app = FastAPI(
     title="Paper Trading Tracker API",
@@ -32,4 +38,10 @@ app.include_router(
     positions.router,
     prefix="/api/positions",
     tags=["Positions and Price Entries"]
+)
+
+app.include_router(
+    portfolio.router,
+    prefix="/api/portfolio",
+    tags=["Portfolio"]
 )
