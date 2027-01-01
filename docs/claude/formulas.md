@@ -72,3 +72,113 @@ Price 100 to 110: value 11000, gain +1000.
 No settlement is calculated. Value and gain/loss use the last recorded
 counted price, labelled "Last recorded price, not a settlement value".
 With no price recorded, they show "-".
+
+## Portfolio Performance Calculations
+
+### Total Invested Value
+
+Total invested value is the sum of invested values across
+all eligible priced positions.
+
+Includes:
+- Stocks
+- Mutual funds
+- Call options
+- Put options
+
+Excludes:
+- Futures contract values
+- Positions without sufficient price data
+
+### Total Current Value
+
+Total current value is the sum of current values across
+all eligible priced non-futures positions.
+
+### Investment Profit and Loss
+
+Investment P&L = Total Current Value - Total Invested Value
+
+### Futures Profit and Loss
+
+Futures P&L = (Latest Price - Entry Price) x Lots x Lot Size
+
+Aggregate futures P&L is the sum across priced futures positions.
+
+### Combined Portfolio Profit and Loss
+
+Total P&L = Investment P&L + Futures P&L
+
+### Portfolio Return Percentage
+
+Return % = (Investment P&L / Total Invested Value) x 100
+
+When total invested value is zero, return percentage is null.
+
+Futures P&L is excluded from this percentage because margin
+and actual capital allocation are unsupported.
+
+### Weighted Return Example
+
+| Instrument | Invested | Current | Return |
+|---|---:|---:|---:|
+| Stock A | 1000 | 1500 | 50% |
+| Stock B | 9000 | 8100 | -10% |
+| Total | 10000 | 9600 | -4% |
+
+Portfolio return = ((9600 - 10000) / 10000) x 100
+
+Result = -4%
+
+Individual percentage returns must never be simply averaged.
+
+### Position Classification
+
+| Condition | Classification |
+|---|---|
+| P&L greater than zero | Profitable |
+| P&L less than zero | Loss-making |
+| P&L equal to zero | Break-even |
+| Insufficient price data | Unpriced |
+
+Priced futures participate in profit and loss classification.
+
+### Special Cases
+
+- Empty portfolios return zero monetary totals.
+- Empty portfolios return null percentage returns.
+- A single recorded entry price produces break-even performance.
+- Unpriced positions are counted separately.
+- Expired contracts retain their latest recorded prices.
+- Calculations use Python Decimal arithmetic.
+- Performance and portfolio calculations use 50-digit decimal precision.
+- Rounding is reserved for presentation.
+
+## Implementation Status
+
+### Implemented
+
+- Individual position performance
+- Portfolio performance aggregation
+- Weighted portfolio returns
+- Futures contract valuation
+- Options premium valuation
+- Profit and loss classification
+- Contract expiry detection
+- Missing price handling
+
+### Planned Historical Analytics
+
+The following formulas are part of the intended Version 1 design.
+They are not yet exposed by the reviewed performance implementation.
+
+- Day change percentage
+- Running historical high
+- Percentage decline from historical high
+- Worst single-day movement
+- Maximum drawdown
+- Historical portfolio valuation
+- Background price classification for historical metrics
+
+Historical analytics must exclude prices dated before the entry
+date from performance calculations while preserving their visibility.

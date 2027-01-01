@@ -1,4 +1,4 @@
-# Data model (proposed design)
+# Data Model - Implemented Backend Architecture
 
 One instrument has many positions. One position has many price entries.
 
@@ -71,3 +71,107 @@ lot_size is locked while any position uses the instrument.
 - Clients cannot set or change is_entry, created_at or position_id.
 - Deleting the whole position removes all its prices.
   SQLite needs foreign keys switched on for this cascade.
+
+## Database Technology
+
+- Database: SQLite
+- ORM: SQLAlchemy
+- Migration management: Alembic
+- Foreign key enforcement: Enabled
+- Relationship structure: One-to-many
+
+## Entity Relationships
+
+- One instrument can have multiple positions.
+- One position belongs to one instrument.
+- One position can have multiple price entries.
+- One price entry belongs to one position.
+
+## Derived Performance Data
+
+Performance metrics are calculated dynamically.
+
+The backend derives performance using stored positions,
+instrument details and price histories.
+
+### Position Performance
+
+- Quantity
+- Entry price
+- Latest price
+- Invested value
+- Current value
+- Profit and loss
+- Return percentage
+- Entry contract value for futures
+- Current contract value for futures
+- Expiry status
+
+### Portfolio Performance
+
+- Total positions
+- Profitable positions
+- Loss-making positions
+- Break-even positions
+- Unpriced positions
+- Priced futures positions
+- Total invested value
+- Total current value
+- Investment profit and loss
+- Futures profit and loss
+- Combined profit and loss
+- Investment return percentage
+
+Portfolio summaries are calculated on request.
+No additional portfolio summary table is required.
+
+## Database Integrity
+
+- Each price entry must reference an existing position.
+- Each position must reference an existing instrument.
+- Duplicate price dates within a position are prohibited.
+- Instruments with linked positions cannot be deleted.
+- Deleting a position removes its associated price entries.
+- Entry price records are protected by backend validation.
+- Database transactions use a shared commit helper.
+
+## Numeric Storage Limits
+
+SQLite signed integer maximum:
+
+9223372036854775807
+
+The backend applies storage limits to supported numeric inputs.
+
+| Data | Storage Method |
+|---|---|
+| Price | Scaled integer x 10000 |
+| Strike | Scaled integer x 10000 |
+| Stock quantity | Scaled integer x 1000 |
+| Mutual fund quantity | Scaled integer x 1000 |
+| Lots | Integer |
+| Lot size | Integer |
+
+## Database Migrations
+
+Current migrations:
+
+1. 938f246ab918 - Create initial database tables.
+2. f0c1ff262c6a - Add unique price entry per position and date.
+
+Apply migrations from the project root.
+
+`python -m alembic upgrade head`
+
+Check the current migration revision.
+
+`python -m alembic current`
+
+## Testing Strategy
+
+Automated backend tests use an isolated SQLite test database.
+
+The test environment enables foreign key enforcement and
+overrides the application's database dependency.
+
+Development database records remain separate from test data.
