@@ -11,6 +11,7 @@ backend_path = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(backend_path))
 
 # Import the shared database configuration
+from app.config import escape_alembic_url
 from app.database.base import Base
 from app.database.connection import DATABASE_URL, engine
 
@@ -25,8 +26,8 @@ config = context.config
 if config.config_file_name is not None:
     fileConfig(config.config_file_name)
 
-# Use the same database URL as our application
-config.set_main_option("sqlalchemy.url", DATABASE_URL)
+# Use the same database URL as our application, escaping '%' for configparser
+config.set_main_option("sqlalchemy.url", escape_alembic_url(DATABASE_URL))
 
 # Tell Alembic about our SQLAlchemy models
 target_metadata = Base.metadata
