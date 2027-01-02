@@ -7,12 +7,18 @@ from sqlalchemy import (
     Boolean,
     DateTime,
     ForeignKey,
-    UniqueConstraint
+    Index,
+    UniqueConstraint,
+    text,
 )
 from sqlalchemy.orm import relationship
 from sqlalchemy.sql import func
 
 from app.database.base import Base
+
+
+def _supports_partial_entry_index(ddl, target, bind, **kw) -> bool:
+    return bind is not None and bind.dialect.name in ("sqlite", "postgresql")
 
 
 class PriceEntry(Base):
@@ -24,6 +30,13 @@ class PriceEntry(Base):
             "price_date",
             name="uq_price_entry_position_date"
         ),
+        Index(
+            "uq_price_entry_one_entry_per_position",
+            "position_id",
+            unique=True,
+            sqlite_where=text("is_entry = 1"),
+            postgresql_where=text("is_entry IS TRUE"),
+        ).ddl_if(callable_=_supports_partial_entry_index),
     )
 
     id = Column(Integer, primary_key=True, index=True)
